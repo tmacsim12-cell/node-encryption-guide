@@ -65,9 +65,13 @@ This “nesting doll” of encrypted layers is called an **onion**. Hence the na
 
 ## 3. Illustration and technical diagram
 
+![Animation: packet journey through the nodes](../images/onion-routing.gif)
+
+*Animation (monochrome, 10.6 s): Alice wraps the message in three layers, the packet travels through Guard, Middle and Exit, each relay peels its own layer, Bob receives the text. Alice's and Bob's monitors display the Tor icon.*
+
 ![Illustration: 3 layers → 2 → 1 → plaintext](../images/onion-routing-illustration.png)
 
-*Cover: Alice, Guard, Middle, Exit, Bob and the state of the onion at every stage.*
+*Static cover: Alice, Guard, Middle, Exit, Bob and the state of the onion at every stage.*
 
 ![Technical diagram](../images/onion-routing-diagram.en.png)
 
@@ -75,7 +79,7 @@ This “nesting doll” of encrypted layers is called an **onion**. Hence the na
 
 Vector originals for slides/printing: [`onion-routing-illustration.svg`](../images/onion-routing-illustration.svg), [`onion-routing-diagram.en.svg`](../images/onion-routing-diagram.en.svg), [`onion-routing-diagram.ru.svg`](../images/onion-routing-diagram.ru.svg).
 
-Colour code used in the diagrams: **cyan** — Guard's layer, **violet** — Middle's layer, **orange** — Exit's layer, **green** — plaintext.
+Legend used in the diagrams (everything is monochrome): layer 1 — white outline (Guard), layer 2 — light-grey outline (Middle), layer 3 — grey outline (Exit), a separate outline with text — plaintext. The sender's and receiver's monitors display the Tor icon.
 
 ---
 
@@ -156,9 +160,9 @@ Colour code used in the diagrams: **cyan** — Guard's layer, **violet** — Mid
 
 Alice wraps the message **from the end of the route to the beginning**:
 
-1. Generates an **ephemeral key pair for Exit**, computes the shared secret `X25519(ephemeral_private, Exit_public)`, derives a key with HKDF and encrypts `"Bob\0Hi, Bob!"` → **Exit layer (orange)**.
-2. For **Middle**: a new ephemeral key, a shared secret with Middle's public key, HKDF, encrypts `"Exit\0<Exit_layer>"` → **Middle layer (violet)**.
-3. For **Guard**: a new ephemeral key, a shared secret with Guard, HKDF, encrypts `"Middle\0<Middle_layer>"` → **Guard layer (cyan)**.
+1. Generates an **ephemeral key pair for Exit**, computes the shared secret `X25519(ephemeral_private, Exit_public)`, derives a key with HKDF and encrypts `"Bob\0Hi, Bob!"` → **layer 3 — Exit**.
+2. For **Middle**: a new ephemeral key, a shared secret with Middle's public key, HKDF, encrypts `"Exit\0<Exit_layer>"` → **layer 2 — Middle**.
+3. For **Guard**: a new ephemeral key, a shared secret with Guard, HKDF, encrypts `"Middle\0<Middle_layer>"` → **layer 1 — Guard**.
 
 Result: `G( M( E( Bob\0Hi, Bob! ) ) )`. From the outside only Guard's layer is visible.
 
@@ -167,9 +171,9 @@ Result: `G( M( E( Bob\0Hi, Bob! ) ) )`. From the outside only Guard's layer is v
 | Step | Who | What happens | What is left inside | What this participant knows |
 |---|---|---|---|---|
 | 0 | **Alice** | Encrypts the message in 3 layers | `G(M(E(Hi, Bob!)))` | Full route, text, recipient |
-| 1 | **Guard** | Receives 302 bytes, peels the **cyan** layer with its private key, reads `Middle\0…`, forwards | `M(E(Hi, Bob!))` — 235 bytes | Came from Alice; next is Middle. **Does not know:** Exit, Bob, text |
-| 2 | **Middle** | Receives 235 bytes, peels the **violet** layer, reads `Exit\0…` | `E(Hi, Bob!)` — 170 bytes | Came from Guard; next is Exit. **Does not know:** Alice, Bob, text |
-| 3 | **Exit** | Receives 170 bytes, peels the **orange** layer, sees `Bob\0Hi, Bob!` | `Hi, Bob!` — 106 bytes | Came from Middle; recipient Bob; text. **Does not know:** Alice |
+| 1 | **Guard** | Receives 302 bytes, peels **layer 1 (outer)** with its private key, reads `Middle\0…`, forwards | `M(E(Hi, Bob!))` — 235 bytes | Came from Alice; next is Middle. **Does not know:** Exit, Bob, text |
+| 2 | **Middle** | Receives 235 bytes, peels **layer 2 (middle)**, reads `Exit\0…` | `E(Hi, Bob!)` — 170 bytes | Came from Guard; next is Exit. **Does not know:** Alice, Bob, text |
+| 3 | **Exit** | Receives 170 bytes, peels **layer 3 (final)**, sees `Bob\0Hi, Bob!` | `Hi, Bob!` — 106 bytes | Came from Middle; recipient Bob; text. **Does not know:** Alice |
 | 4 | **Bob** | Receives plaintext from Exit | — | Believes the sender is Exit; Alice stays hidden |
 
 > **Why the size shrinks:** each layer adds its own header (32 B ephemeral key + 12 B nonce + 16 B tag) and a service byte for the next-hop address. 302 → 235 → 170 → 106 bytes — exactly what you see in the interactive visualization and in the Python script output.
@@ -199,12 +203,14 @@ node-encryption-guide/
 │   ├── guide.en.md                   — this guide
 │   └── guide.ru.md                   — Russian guide
 ├── images/
+│   ├── onion-routing.gif             — animated monochrome illustration
 │   ├── onion-routing-illustration.svg/.png
 │   ├── onion-routing-diagram.en.svg/.png
 │   └── onion-routing-diagram.ru.svg/.png
 └── code/
     ├── onion_demo.py                 — console demo (real cryptography)
-    ├── generate_diagram.py           — diagram generator
+    ├── generate_diagram.py           — static diagram generator
+    ├── generate_gif.py               — animated GIF generator
     └── interactive/index.html        — interactive browser visualization
 ```
 
@@ -259,7 +265,11 @@ How the code works: the `SEQUENCE` array describes the steps (`encrypt`, `travel
 
 ### 6.4. `code/generate_diagram.py` — diagrams from code
 
-Generates `images/onion-routing-diagram.en.svg`, `onion-routing-diagram.ru.svg` and `onion-routing-illustration.svg`; if `rsvg-convert` is installed, it also exports PNGs. Run: `python3 code/generate_diagram.py`. Requires only the Python standard library (plus `rsvg-convert` for PNG).
+Generates `images/onion-routing-diagram.en.svg`, `onion-routing-diagram.ru.svg` and `onion-routing-illustration.svg`; if `rsvg-convert` is installed, it also exports PNGs. Run: `python3 code/generate_diagram.py`. Requires only the Python standard library (plus `rsvg-convert` for PNG). All diagrams are monochrome: layers differ by grey shade and padlock labels, Alice's and Bob's monitors contain the Tor icon, and relays are drawn as server racks.
+
+### 6.5. `code/generate_gif.py` — animated GIF illustration
+
+Builds `images/onion-routing.gif` (1200×675, 10.6 s, 12.5 fps, grayscale only). Every frame is drawn as SVG by `frame_svg(t)`, rasterised with `rsvg-convert` and assembled by Pillow into a GIF with a fixed grey palette (no flicker). Run: `python3 code/generate_gif.py`; save test frames to `/tmp`: `python3 code/generate_gif.py --preview`. Requires `rsvg-convert` and Pillow (`pip install pillow`).
 
 ---
 

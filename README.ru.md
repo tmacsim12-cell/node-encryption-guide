@@ -6,7 +6,9 @@
 
 Внутри: точные схемы, интерактивная визуализация в браузере, запускаемая Python-демонстрация на реальных криптографических примитивах и полное двуязычное руководство, объясняющее каждый термин.
 
-![Иллюстрация луковой маршрутизации](images/onion-routing-illustration.png)
+![Анимация луковой маршрутизации](images/onion-routing.gif)
+
+*Анимированная чёрно-белая иллюстрация (1200×675, 10,6 с): сообщение Алисы проходит через три релея, каждый снимает один слой. Статичная обложка и подробные схемы — в таблице ниже.*
 
 > **Главная идея одной фразой:** Алиса заворачивает сообщение в три слоя шифрования — по одному для каждого релея, — а каждый релей может снять только свой слой, узнавая лишь следующий прыжок.
 
@@ -19,7 +21,9 @@
 | [`code/interactive/index.html`](code/interactive/index.html) | Интерактивная визуализация (один файл, без зависимостей) — переключатель RU / EN |
 | [`code/onion_demo.py`](code/onion_demo.py) | Python-симуляция на X25519 + HKDF + ChaCha20-Poly1305 |
 | [`code/generate_diagram.py`](code/generate_diagram.py) | Генерирует все SVG/PNG-схемы из кода |
-| [`images/onion-routing-illustration.png`](images/onion-routing-illustration.png) | Обложка-иллюстрация: 3 слоя → 2 → 1 → открытый текст |
+| [`images/onion-routing.gif`](images/onion-routing.gif) | Анимированная ч/б иллюстрация: путь пакета, снятие слоёв, мониторы с иконкой Tor |
+| [`code/generate_gif.py`](code/generate_gif.py) | Сборка GIF из SVG-кадров (нужны `rsvg-convert` и Pillow) |
+| [`images/onion-routing-illustration.png`](images/onion-routing-illustration.png) | Статичная обложка-иллюстрация: 3 слоя → 2 → 1 → открытый текст |
 | [`images/onion-routing-diagram.ru.png`](images/onion-routing-diagram.ru.png) | Подробная техническая схема (русский) |
 | [`images/onion-routing-diagram.en.png`](images/onion-routing-diagram.en.png) | Подробная техническая схема (английский) |
 
@@ -47,12 +51,21 @@ python3 code/generate_diagram.py
 
 Нужна только стандартная библиотека Python. Для экспорта в PNG используется `rsvg-convert`, если он установлен (SVG создаются всегда).
 
+### 4. Пересобрать анимированную GIF-иллюстрацию
+
+```bash
+python3 code/generate_gif.py            # собрать images/onion-routing.gif
+python3 code/generate_gif.py --preview  # сохранить контрольные кадры в /tmp
+```
+
+Нужны `rsvg-convert` и Pillow (`pip install pillow`). Все визуальные материалы — монохромные (чёрный / белый / серый, без неона), а мониторы Алисы и Боба показывают иконку Tor.
+
 ## Как это работает за 30 секунд
 
 ```
 Алиса                      Guard                    Middle                    Exit                     Боб
   │  G( M( E( текст ) ) ) →  │  M( E( текст ) )  →    │  E( текст )       →     │  текст             →     │
-  │  шифрует 3 слоя          │  снимает слой cyan    │  снимает слой violet    │  снимает слой orange     │  читает текст
+  │  шифрует 3 слоя          │  снимает слой 1       │  снимает слой 2         │  снимает слой 3          │  читает текст
   │  знает: всё и текст      │  знает: откуда и Middle│  знает: откуда и Exit   │  знает: откуда, Боба, текст│  думает: отправитель Exit
 ```
 
