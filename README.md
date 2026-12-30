@@ -1,88 +1,84 @@
-# Onion Routing — Encryption Through Nodes
+# Tor Onion Routing
 
-[![English](https://img.shields.io/badge/lang-English-22d3ee)](#) [![Русский](https://img.shields.io/badge/lang-Русский-a78bfa)](README.ru.md)
+Tor is a low-latency anonymity overlay for TCP applications. A client builds a
+circuit of three relays, encrypts every cell once per hop, and each relay
+removes only its own layer before forwarding the rest. This repository
+documents the protocol as implemented in current Tor (the 0.4.9 series,
+December 2026): TLS links, fixed-size cells, `CREATE2`/`EXTEND2` circuit
+construction with ntor and ntorv3, Counter Galois Onion (CGO) relay
+cryptography, directory consensus, path selection, congestion control,
+Conflux, and version 3 onion services.
 
-An educational kit for students of networking and cryptography: **how Tor-style onion routing works**, explained from scratch.
+![Tor circuit animation](images/onion-routing.gif)
 
-You get accurate diagrams, an interactive browser visualization, a runnable Python demo built on real cryptographic primitives, and a full bilingual guide that explains every term.
-
-![Onion routing animation](images/onion-routing.gif)
-
-*Animated monochrome illustration (1200×675, 10.6 s): Alice's message travels through three relays, each peeling one layer. Static cover and detailed diagrams: see the table below.*
-
-> **Main idea in one sentence:** Alice wraps her message in three encryption layers — one for each relay — and every relay can peel only its own layer, learning nothing but the next hop.
-
-## What is inside
-
-| Path | What it is |
-|---|---|
-| [`docs/guide.en.md`](docs/guide.en.md) | Full tutorial in English: glossary, step-by-step walkthrough, code review, security notes, exercises |
-| [`docs/guide.ru.md`](docs/guide.ru.md) | Полное руководство на русском: глоссарий, пошаговый разбор, код, безопасность, упражнения |
-| [`code/interactive/index.html`](code/interactive/index.html) | Interactive visualization (single file, no dependencies) — RU / EN toggle |
-| [`code/onion_demo.py`](code/onion_demo.py) | Python simulation using X25519 + HKDF + ChaCha20-Poly1305 |
-| [`code/generate_diagram.py`](code/generate_diagram.py) | Generates all SVG/PNG diagrams from code |
-| [`images/onion-routing.gif`](images/onion-routing.gif) | Animated monochrome illustration: packet journey, layer peeling, Tor-icon monitors |
-| [`code/generate_gif.py`](code/generate_gif.py) | Builds the GIF from SVG frames (needs `rsvg-convert` and Pillow) |
-| [`images/onion-routing-illustration.png`](images/onion-routing-illustration.png) | Static cover illustration: 3 layers → 2 → 1 → plaintext |
-| [`images/onion-routing-diagram.en.png`](images/onion-routing-diagram.en.png) | Detailed technical diagram (English) |
-| [`images/onion-routing-diagram.ru.png`](images/onion-routing-diagram.ru.png) | Detailed technical diagram (Russian) |
-
-## Quick start
-
-### 1. Interactive visualization (nothing to install)
-
-Open [`code/interactive/index.html`](code/interactive/index.html) in any modern browser. Press **Next step** or **Auto play** and watch the packet travel from Alice through Guard, Middle and Exit to Bob; each relay peels exactly one layer.
-
-### 2. Python demo (real cryptography)
-
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python code/onion_demo.py
-```
-
-The script shows: public keys of three relays, onion assembly (3 layers), layer-by-layer peeling with packet sizes, integrity check (a tampered packet is rejected), and a rogue node failing to open Guard's layer.
-
-### 3. Regenerate the diagrams
-
-```bash
-python3 code/generate_diagram.py
-```
-
-Only the Python standard library is required. PNG export uses `rsvg-convert` if it is installed (SVG files are always produced).
-
-### 4. Rebuild the animated GIF
-
-```bash
-python3 code/generate_gif.py            # build images/onion-routing.gif
-python3 code/generate_gif.py --preview  # save test frames to /tmp
-```
-
-Requires `rsvg-convert` and Pillow (`pip install pillow`). All visuals are monochrome (black / white / grey, no neon), and Alice's and Bob's monitors display the Tor icon.
-
-## How it works in 30 seconds
-
-```
-Alice                       Guard                    Middle                    Exit                     Bob
-  │  G( M( E( msg ) ) )  →   │  M( E( msg ) )   →    │  E( msg )        →      │  msg               →     │
-  │  encrypts 3 layers       │  peels layer 1        │  peels layer 2          │  peels layer 3           │  reads msg
-  │  knows: all + text       │  knows: prev + Middle │  knows: prev + Exit     │  knows: prev + Bob+text  │  thinks sender = Exit
-```
-
-- **Guard** knows the sender (Alice) and the next hop (Middle), but not the destination or the text.
-- **Middle** knows only its neighbours: Guard and Exit.
-- **Exit** sees the plaintext and the receiver (Bob), but not Alice.
-- **No single relay** sees both who sent the message and what it says.
+*Animated diagram (1200×675, monochrome): Alice builds a three-hop circuit
+through Guard, Middle and Exit; relay cells are encrypted once per hop, and
+Bob receives the stream from Exit.*
 
 ## Documentation
 
-- 🇬🇧 **[Full guide (English)](docs/guide.en.md)**
-- 🇷🇺 **[Полное руководство (Russian)](docs/guide.ru.md)**
-- 🇷🇺 [README на русском](README.ru.md)
+- [Full guide (English)](docs/guide.en.md) — protocol reference: links, cells,
+  circuit construction, cryptography, directory, onion services, security.
+- [Полное руководство (русский)](docs/guide.ru.md)
+- [README на русском](README.ru.md)
 
-## Security note
+## Images
 
-This repository is an **educational model**, not a replacement for Tor. It demonstrates the core idea of layered encryption; real Tor adds node certificates, the `CREATE`/`EXTEND` handshake, fixed three-hop circuits, guard rotation, directory authorities, congestion control and much more. See the “Security” section of the guide for what onion routing does and does not protect against.
+| File | Description |
+|---|---|
+| [`images/onion-routing.gif`](images/onion-routing.gif) | Animated circuit and relay-cell diagram (monochrome) |
+| [`images/onion-routing-illustration.png`](images/onion-routing-illustration.png) · [SVG](images/onion-routing-illustration.svg) | Static cover: three-hop circuit and per-hop layers |
+| [`images/onion-routing-diagram.en.png`](images/onion-routing-diagram.en.png) · [SVG](images/onion-routing-diagram.en.svg) | Technical diagram, English: cell format, relay knowledge, protocol facts |
+| [`images/onion-routing-diagram.ru.png`](images/onion-routing-diagram.ru.png) · [SVG](images/onion-routing-diagram.ru.svg) | Technical diagram, Russian |
+| [`images/tor-browser-icon.svg`](images/tor-browser-icon.svg) | Official Tor Browser icon, used on Alice's and Bob's monitors |
+
+Alice's and Bob's monitors display the Tor Browser icon taken from
+[Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Tor-browser-icon.svg)
+(CC0), converted to monochrome for the illustrations. Tor and Tor Browser are
+trademarks of The Tor Project.
+
+## Protocol at a glance
+
+- **Default path:** 3 relays — Guard (entry), Middle, Exit — selected from the
+  directory consensus. Guards are pinned across sessions; no relay appears
+  twice, and relays from the same family or /16 subnet are excluded.
+- **Links:** TLS over TCP on the relay's ORPort (commonly 443 or 9001). Link
+  protocol version 5 adds padding negotiation.
+- **Cells:** fixed-length cells are 514 bytes on the wire: 4-byte CircID,
+  1-byte command, 509-byte payload. Variable-length cells (VERSIONS, CERTS,
+  AUTH_CHALLENGE, AUTHENTICATE, VPADDING) carry a 2-byte length.
+- **Circuit construction:** `CREATE2`/`CREATED2` with the ntor handshake
+  (Curve25519 + HMAC-SHA256) to the first hop, then `EXTEND2`/`EXTENDED2` in
+  `RELAY_EARLY` cells to add Middle and Exit. Relays negotiate ntorv3
+  (`Relay=4`, Curve25519 + SHA3-256) with extra handshake data for
+  subprotocols such as congestion control.
+- **Relay cryptography:** since Tor 0.4.9, hops negotiate Counter Galois Onion
+  (CGO, proposal 359) using AES-128 and POLYVAL over the 509-byte relay
+  payload. Since Tor 0.4.9.15 (October 2026) all relays in the consensus are
+  required to support CGO and ntorv3 subprotocol negotiation; TAP keys have
+  been removed and Tor 0.4.8 and older no longer work on the network.
+- **Relay cells:** an unencrypted relay header is 11 bytes (command 1,
+  Recognized 2, StreamID 2, Digest 4, Length 2), leaving up to 498 bytes of
+  stream data per cell. Legacy "tor1" relay crypto used AES-128-CTR with a
+  running SHA-1 digest; CGO replaces both the cipher and the digest.
+- **Flow control:** circuit and stream SENDME windows, authenticated SENDMEs
+  (since 0.4.1.1), and RTT-based congestion control (proposal 324) negotiable
+  per hop. Conflux (proposal 329, since 0.4.8) splits traffic across two
+  circuits to the same Exit.
+- **Onion services v3:** 56-character `.onion` addresses derived from an
+  Ed25519 identity key; descriptor stored on HSDir relays; Introduction Point
+  and Rendezvous Point circuits; the joined client–service path is six hops.
+
+## References
+
+- [Tor specifications](https://spec.torproject.org/) — `tor-spec.txt`,
+  `dir-spec.txt`, `rend-spec-v3.txt`, `guard-spec.txt`, `path-spec.txt`,
+  `padding-spec.txt`, `cert-spec.txt`.
+- Proposals: 271 (guard selection), 321 (happy families), 324 (congestion
+  control), 327 (onion-service proof of work), 329 (Conflux), 332 (ntorv3),
+  359 (Counter Galois Onion).
+- [Tor Project](https://www.torproject.org/) and
+  [Support Portal](https://support.torproject.org/).
 
 ## License
 
